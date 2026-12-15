@@ -13,6 +13,28 @@ import wave
 from .detector import SetupError
 from .listener import BLOCK_BYTES, BLOCK_SAMPLES, RATE
 
+def get_mme_microphones():
+    import sounddevice as sd
+
+    hostapis = sd.query_hostapis()
+    devices = sd.query_devices()
+    
+    # 1. Find the index of the MME host API
+    mme_index = next(
+        (i for i, api in enumerate(hostapis) if "MME" in api["name"]),
+        None
+    )
+    
+    if mme_index is None:
+        return []  # MME is not available (e.g., on Linux/macOS)
+
+    # 2. Filter devices belonging to MME that support audio input
+    mme_mics = [
+        (idx, dev) for idx, dev in enumerate(devices)
+        if dev["hostapi"] == mme_index and dev["max_input_channels"] > 0
+    ]
+    return mme_mics
+
 
 def input_devices() -> list:
     """Return the names of the input devices."""
@@ -21,6 +43,11 @@ def input_devices() -> list:
     return [device["name"] for device in sounddevice.query_devices()
             if device["max_input_channels"] > 0]
 
+def input_devices_verbose() -> dict:
+    """Return the dict of the input devices."""
+    import sounddevice
+
+    return [device for device in sounddevice.query_devices() if device["max_input_channels"] > 0]
 
 def find_device(name: str):
     """Return the input device NAME as sounddevice takes it: None for "default".
@@ -47,10 +74,34 @@ class Microphone:
         import sounddevice
 
         self.blocks = blocks
-        device = find_device(name)
+
+        if name == "AT2020USB+":
+            device = "Mikrofon (AT2020USB+) MME"
+        elif name == 'Razer':
+            device = "Mikrofon (Razer Kiyo Pro) MME"
+        elif name == 'USB Audio':
+            device = "Mikrofon (USB Audio) MME"
+        elif name == 'Jabra':
+            device = "Kopfhörermikrofon (Jabra Link 3 MME"
+        else:
+            try:
+                device = find_device(name)
+            except:
+                device = name
+
+        try:
+            device = int(device)
+        except ValueError:
+            pass
+
         self.stream = sounddevice.RawInputStream(
-            samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK_SAMPLES,
-            device=device, callback=self._callback)
+            samplerate=RATE,
+            channels=1,
+            dtype="int16",
+            blocksize=BLOCK_SAMPLES,
+            device=device,
+            callback=self._callback
+        )
         self.name = sounddevice.query_devices(self.stream.device)["name"]
 
     def _callback(self, data, _frames, _time, status) -> None:

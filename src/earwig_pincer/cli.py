@@ -75,6 +75,9 @@ def parse_args(argv):
     parser.add_argument("--realtime", action="store_true",
                         help="with --input, read it at the pace it would be recorded")
     parser.add_argument("--list-devices", action="store_true", help="list the input devices and exit")
+    parser.add_argument("--list-devices-verbose", action="store_true", help="list detailed input devices information and exit")
+    parser.add_argument("--list-mme-microphones", action="store_true", help="list the MME microphones available and exit")
+
     parser.add_argument("--models-dir", metavar="DIR",
                         help="where model files are kept, and downloaded to "
                              "(default: $XDG_DATA_HOME/earwig-pincer/models, "
@@ -133,6 +136,27 @@ def main(argv=None) -> int:
         for name in input_devices():
             print(name)
         return 0
+
+    if args.list_devices_verbose:
+        from .sources import input_devices_verbose
+
+        for entry in input_devices_verbose():
+            for k,v in entry.items():
+                print(f"{k}:\t{v}")
+            print()
+
+        return 0
+
+    if args.list_mme_microphones:
+        from .sources import get_mme_microphones
+
+        for index, mic in get_mme_microphones():
+            if mic['max_input_channels'] > 0:
+                print(f"Index {index}: {mic['name']}")
+
+        return 0
+
+
     if args.download_models is not None:
         return _download(args)
 
